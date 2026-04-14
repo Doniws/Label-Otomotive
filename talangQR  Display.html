@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SKU QR Master PRO - A6 Resi Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #f8fafc;
+      }
+      .canvas-container {
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+        background: white;
+        padding: 10px;
+        border-radius: 1.5rem;
+      }
+      #qrcode-hidden {
+        display: none;
+      }
+      .loading-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.9);
+        z-index: 50;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        flex-direction: column;
+        backdrop-filter: blur(4px);
+      }
+    </style>
+  </head>
+  <body class="min-h-screen py-10 px-4">
+    <!-- Overlay Pemuatan -->
+    <div id="loading" class="loading-overlay">
+      <div
+        class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-blue-500 mb-4"
+      ></div>
+      <p class="text-xl font-bold tracking-tight">Menyiapkan Dokumen PDF A6</p>
+      <p id="progress-text" class="text-blue-400 font-mono mt-2 text-sm">
+        0/0 Label Terproses
+      </p>
+    </div>
+
+    <div class="max-w-6xl mx-auto">
+      <!-- Header -->
+      <div class="text-center mb-12">
+        <div
+          class="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-2xl shadow-xl shadow-blue-200 mb-6 transform -rotate-3"
+        >
+          <svg
+            class="w-10 h-10 text-white"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2.5"
+              d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"
+            ></path>
+          </svg>
+        </div>
+        <h1 class="text-4xl font-black text-slate-900 tracking-tight mb-2">
+          SKU QR MASTER <span class="text-blue-600">RESI</span>
+        </h1>
+        <p class="text-slate-500 font-medium">
+          Generator Label Format Kertas A6 ($105 \times 148$ mm)
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-10 items-start">
+        <!-- Panel Kontrol -->
+        <div class="lg:col-span-1 space-y-6">
+          <div
+            class="bg-white p-8 rounded-[2rem] shadow-sm border border-slate-200"
+          >
+            <h2
+              class="text-sm font-bold text-slate-400 uppercase tracking-[0.2em] mb-6"
+            >
+              Input Data Massal
+            </h2>
+
+            <div class="space-y-6">
+              <div>
+                <label
+                  class="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider"
+                  >Format: SKU | Nama Produk</label
+                >
+                <textarea
+                  id="sku-bulk"
+                  rows="12"
+                  placeholder="SKU001 | Kemeja Pria XL Premium&#10;SKU002 | Celana Jeans Denim 32&#10;SKU003 | Sepatu Sport Biru"
+                  class="w-full px-5 py-4 rounded-2xl border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all outline-none text-sm font-mono leading-relaxed bg-slate-50"
+                ></textarea>
+                <div class="mt-3">
+                  <p
+                    id="count-info"
+                    class="text-xs font-bold text-slate-500 uppercase tracking-wider text-center"
+                  >
+                    0 Data Terdaftar
+                  </p>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-slate-100">
+                <label
+                  class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3"
+                  >Orientasi Cetak</label
+                >
+                <div class="grid grid-cols-2 gap-3">
+                  <button
+                    onclick="setOrientation('p')"
+                    id="opt-p"
+                    class="ori-opt py-3 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 font-bold text-sm transition-all"
+                  >
+                    Portrait
+                  </button>
+                  <button
+                    onclick="setOrientation('l')"
+                    id="opt-l"
+                    class="ori-opt py-3 rounded-xl border-2 border-slate-100 text-slate-400 font-bold text-sm transition-all"
+                  >
+                    Landscape
+                  </button>
+                </div>
+              </div>
+
+              <button
+                id="export-pdf-btn"
+                class="w-full bg-slate-900 hover:bg-blue-600 text-white font-bold py-5 rounded-2xl transition-all shadow-xl shadow-slate-200 flex items-center justify-center space-x-3 group"
+              >
+                <svg
+                  class="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                  ></path>
+                </svg>
+                <span>Download PDF A6 Batch</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Pratinjau -->
+        <div class="lg:col-span-2 space-y-6">
+          <div
+            class="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-200"
+          >
+            <div class="flex justify-between items-center mb-10">
+              <h2 class="text-xl font-bold text-slate-800">
+                Pratinjau Kertas A6
+              </h2>
+              <span
+                class="px-4 py-1.5 bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-widest rounded-full"
+                >Full Page Layout</span
+              >
+            </div>
+
+            <div
+              class="flex flex-col xl:flex-row gap-12 items-center justify-center"
+            >
+              <div class="canvas-container">
+                <!-- Pratinjau disesuaikan ke rasio A6 -->
+                <canvas
+                  id="label-canvas"
+                  class="max-w-full h-auto rounded-xl"
+                  style="width: 500px; aspect-ratio: 148/105"
+                ></canvas>
+              </div>
+
+              <div class="flex flex-col space-y-5 w-full max-w-xs">
+                <div
+                  class="bg-slate-50 p-6 rounded-3xl border border-slate-100 space-y-4 text-sm font-medium text-slate-600"
+                >
+                  <p
+                    class="text-[10px] text-slate-400 font-black uppercase tracking-widest"
+                  >
+                    Informasi Cetak
+                  </p>
+                  <p>• Ukuran: A6 ($105 \times 148$ mm)</p>
+                  <p>• Jenis: Thermal Shipping Label</p>
+                  <p>• PDF: 1 SKU per Halaman</p>
+                </div>
+
+                <button
+                  id="download-single-btn"
+                  class="w-full py-4 bg-white border-2 border-slate-900 text-slate-900 hover:bg-slate-900 hover:text-white rounded-2xl font-bold transition-all flex items-center justify-center space-x-2"
+                >
+                  <svg
+                    class="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    ></path>
+                  </svg>
+                  <span>Simpan PNG</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="qrcode-hidden"></div>
+
+      <footer
+        class="mt-20 text-center border-t border-slate-200 pt-10 text-slate-400 text-[10px] font-bold uppercase tracking-[0.3em]"
+      >
+        Optimized for Thermal Printing & A6 Label Stock
+      </footer>
+    </div>
+
+    <script>
+      const { jsPDF } = window.jspdf;
+      const skuBulkInput = document.getElementById("sku-bulk");
+      const countInfo = document.getElementById("count-info");
+      const exportPdfBtn = document.getElementById("export-pdf-btn");
+      const downloadSingleBtn = document.getElementById("download-single-btn");
+      const labelCanvas = document.getElementById("label-canvas");
+      const qrcodeHidden = document.getElementById("qrcode-hidden");
+      const loadingOverlay = document.getElementById("loading");
+      const progressText = document.getElementById("progress-text");
+      const ctx = labelCanvas.getContext("2d");
+
+      let currentOrientation = "p";
+
+      const LABEL_WIDTH_MM = 148;
+      const LABEL_HEIGHT_MM = 105;
+
+      const DPI = 100;
+      const MM_TO_PX = DPI / 25.4;
+
+      const PX_WIDTH = Math.round(LABEL_WIDTH_MM * MM_TO_PX);
+      const PX_HEIGHT = Math.round(LABEL_HEIGHT_MM * MM_TO_PX);
+
+      labelCanvas.width = PX_WIDTH;
+      labelCanvas.height = PX_HEIGHT;
+
+      function setOrientation(o) {
+        currentOrientation = o;
+        document.querySelectorAll(".ori-opt").forEach((btn) => {
+          btn.classList.remove(
+            "border-blue-600",
+            "bg-blue-50",
+            "text-blue-700",
+          );
+          btn.classList.add("border-slate-100", "text-slate-800");
+        });
+        const active = document.getElementById(`opt-${o}`);
+        active.classList.add("border-blue-600", "bg-blue-50", "text-blue-700");
+        active.classList.remove("border-slate-100", "text-slate-800");
+      }
+
+      skuBulkInput.addEventListener("input", function () {
+        updateCount();
+        renderPreview();
+      });
+
+      function updateCount() {
+        const data = getDataList();
+        countInfo.innerText = `${data.length} DATA TERDAFTAR`;
+      }
+
+      function getDataList() {
+        return skuBulkInput.value
+          .split("\n")
+          .map((line) => {
+            const parts = line.split(/[|]|[,]/);
+            return {
+              sku: (parts[0] || "").trim().replace(/ /g, ""),
+              name: (parts[1] || "").trim(),
+            };
+          })
+          .filter((item) => item.sku.length > 0);
+      }
+
+      function getWrappedLines(context, text, maxWidth) {
+        const words = text.split(" ");
+        let line = "";
+        let lines = [];
+        for (let n = 0; n < words.length; n++) {
+          let testLine = line + words[n] + " ";
+          let metrics = context.measureText(testLine);
+          if (metrics.width > maxWidth && n > 0) {
+            lines.push(line.trim());
+            line = words[n] + " ";
+          } else {
+            line = testLine;
+          }
+        }
+        lines.push(line.trim());
+        return lines;
+      }
+
+      async function drawLabelToCanvas(data, targetCanvas) {
+        const context = targetCanvas.getContext("2d");
+        const skuCode = data.sku.toUpperCase();
+        const productName = (data.name || "NAMA PRODUK").toUpperCase();
+
+        qrcodeHidden.innerHTML = "";
+
+        return new Promise((resolve) => {
+          new QRCode(qrcodeHidden, {
+            text: skuCode,
+            width: 1200,
+            height: 1200,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H,
+          });
+
+          setTimeout(() => {
+            const qrImg = qrcodeHidden.querySelector("img");
+            if (!qrImg) {
+              resolve();
+              return;
+            }
+
+            // Background
+            context.fillStyle = "#ffffff";
+            context.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+            const extraText = "KATEGORI PRODUK";
+
+            // Text Atas
+            context.save();
+            context.setTransform(1, 0, -0.17, 1, 0, 0);
+            context.font = "bold 20px 'Comic Sans MS'";
+            context.fillStyle = "#0f172a";
+           
+context.textAlign = "right"; 
+context.fillText("DIVISI AUTOMOTIVE", targetCanvas.width - 75, 40);
+            context.restore();
+            // QR Code (Atas) - Ukuran Full untuk A6
+            const qrMargin = 210;
+            const qrSize = targetCanvas.width - qrMargin * 2;
+            const qrX = 35;
+            const topPadding = 20; // jarak dari atas kertas
+            const qrY = topPadding;
+            context.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+
+            // Badge Hitam SKU (Bawah)
+            const badgeHeight = Math.round(PX_HEIGHT * 0.2);
+            const badgeY = targetCanvas.height - badgeHeight;
+context.save();
+            // Nama Produk (Tengah) - Mengisi ruang yang sangat luas di A6
+            context.textAlign = "left";
+            context.fillStyle = "#1e293b";
+             const contentX = targetCanvas.width * 0.42;
+            const availableWidth = targetCanvas.width - contentX - 10; // padding kanan
+            const startY = 80; 
+            const availableHeight = badgeY - startY - 20;
+            const midY = (qrY + qrSize + badgeY) / 1; // gap atas
+
+            let fontSize = Math.round((20 * MM_TO_PX) / 3.7);
+            let lines = [];
+            let finalLineHeight = 1;
+
+            while (fontSize > 1) {
+              context.font = `700 ${fontSize}px 'Inter'`;
+              const lineHeight = fontSize * 1;
+              lines = getWrappedLines(context, productName, availableWidth);
+              const totalHeight = lines.length * lineHeight;
+              if (totalHeight <= availableHeight || fontSize <= 28) {
+                finalLineHeight = lineHeight;
+                break;
+              }
+              fontSize -= 2;
+            }
+            
+          
+            lines.forEach((line, index) => {
+              context.fillText(
+                line,
+                contentX,
+                startY + index * finalLineHeight,
+              );
+            });
+context.restore();
+
+
+
+
+            // Render Kotak SKU (Hitam)
+              context.fillStyle = "#000";
+            context.fillRect(240, 130, 320, 50); // x , y , width , height
+
+          
+
+             // Kode SKU Utama (Kanan & Lebih Kecil)
+            context.fillStyle = "#FFf";
+            let skuFontSize = Math.round((40 * MM_TO_PX) / 3.7); 
+            const maxSkuFontSize = badgeHeight * 0.35; 
+            if (skuFontSize > maxSkuFontSize) skuFontSize = maxSkuFontSize;
+
+            context.font = `900 ${skuFontSize}px 'Inter'`;
+            const paddingKiri = 20;
+            context.textAlign = "left"; 
+            let skuWidth = context.measureText(skuCode).width;
+            const maxSkuWidth = targetCanvas.width - contentX - 20;
+
+            while (skuWidth > maxSkuWidth && skuFontSize > 20) {
+              skuFontSize -= 4;
+              context.font = `900 ${skuFontSize}px 'Inter'`;
+              skuWidth = context.measureText(skuCode).width;
+            }
+          
+            
+            context.fillText(
+              skuCode,
+              contentX + paddingKiri, // Diubah dari targetCanvas.width / 2 ke contentX
+              badgeY + badgeHeight * - 2 ,
+         
+            );
+
+            // Border Luar Sangat Tipis (Panduan Potong Opsional)
+            context.strokeStyle = "#f1f5f9";
+            context.lineWidth = 4;
+            context.strokeRect(0, 0, targetCanvas.width, targetCanvas.height);
+
+            resolve();
+          }, 150);
+        });
+      }
+
+      async function renderPreview() {
+        const list = getDataList();
+        const sample =
+          list.length > 0
+            ? list[0]
+            : {
+                sku: "RESI-A6-001",
+                name: "CONTOH NAMA PRODUK UNTUK KERTAS RESI UKURAN A6",
+              };
+        await drawLabelToCanvas(sample, labelCanvas);
+      }
+
+      async function generatePDF() {
+        const list = getDataList();
+        if (list.length === 0) {
+          alert("Silakan masukkan data SKU!");
+          return;
+        }
+
+        loadingOverlay.style.display = "flex";
+
+        // Format PDF default disetel ke A6 (105x148mm)
+        const pdf = new jsPDF({
+          orientation: currentOrientation,
+          unit: "mm",
+          format: "a6",
+        });
+
+        const tempCanvas = document.createElement("canvas");
+        tempCanvas.width = PX_WIDTH;
+        tempCanvas.height = PX_HEIGHT;
+
+        for (let i = 0; i < list.length; i++) {
+          progressText.innerText = `${i + 1} / ${list.length} LABEL TERPROSES`;
+
+          if (i > 0) pdf.addPage("a6", currentOrientation);
+
+          await drawLabelToCanvas(list[i], tempCanvas);
+          const imgData = tempCanvas.toDataURL("image/jpeg", 0.98);
+
+          // Karena ukuran label = ukuran kertas, pasang di 0,0
+          pdf.addImage(imgData, "JPEG", 0, 0, 105, 148);
+        }
+
+        pdf.save(`LABEL_RESI_A6_${new Date().getTime()}.pdf`);
+        loadingOverlay.style.display = "none";
+      }
+
+      exportPdfBtn.addEventListener("click", generatePDF);
+      downloadSingleBtn.addEventListener("click", () => {
+        const list = getDataList();
+        const name = list.length > 0 ? list[0].sku : "PREVIEW_A6";
+        const link = document.createElement("a");
+        link.download = `LABEL_RESI_${name}.png`;
+        link.href = labelCanvas.toDataURL("image/png");
+        link.click();
+      });
+
+      window.onload = () => {
+        renderPreview();
+      };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Label Generator Pro - PDF Fix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap");
+
+        body {
+            font-family: "Roboto", sans-serif;
+            background-color: #f3f4f6;
+            margin: 0;
+            padding: 0;
+            color: #111;
+        }
+
+        /* Area Pratinjau Responsif */
+        .preview-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+            padding: 20px;
+            width: 100%;
+        }
+
+        /* Label Container - Dimensi Fisik 100x140mm */
+        .label-container {
+            width: 100mm;
+            height: 140mm;
+            background-color: #fff;
+            border: 4px solid #000;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            color: #000;
+            position: relative;
+            overflow: hidden;
+            flex-shrink: 0;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Scaling Pratinjau di Layar */
+        @media (max-width: 600px) {
+            .preview-wrapper {
+                transform: scale(0.85);
+                transform-origin: top center;
+                margin-bottom: -100px;
+            }
+        }
+
+        @media (max-width: 450px) {
+            .preview-wrapper {
+                transform: scale(0.7);
+                margin-bottom: -180px;
+            }
+        }
+
+        /* Header (24%) */
+        .header-box {
+            height: 24%;
+            border-bottom: 4px solid #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            text-align: center;
+            box-sizing: border-box;
+            background-color: #fff;
+        }
+
+        .header-box h1 {
+            font-size: 40px;
+            /* Ukuran lebih kecil untuk mencegah overlap */
+            font-weight: 900;
+            line-height: 1.05;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 2.5px;
+            transform: translateY(-25px);
+        }
+
+        /* Middle Section (30%) */
+        .mid-section {
+            height: 30%;
+            border-bottom: 4px solid #000;
+            display: flex;
+            box-sizing: border-box;
+        }
+
+        .mid-left {
+            width: 58%;
+            border-right: 4px solid #000;
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .color-text {
+            font-weight: 900;
+            line-height: 1;
+            text-transform: uppercase;
+            width: 100%;
+            transform: translateY(-20px);
+        }
+
+        .code-info {
+            font-size: 23px;
+            font-weight: bold;
+            margin-top: 20px;
+            text-align: center;
+            width: 100%;
+            word-break: break-all;
+            line-height: 1;
+            letter-spacing: 2px;
+
+        }
+
+        .mid-right {
+            width: 42%;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            box-sizing: border-box;
+            justify-content: flex-start;
+        }
+
+        .length-label {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .length-content {
+            display: flex;
+            align-items: baseline;
+            transform: translateY(-20px);
+        }
+
+        .length-val {
+            font-size: 80px;
+            font-weight: 900;
+            line-height: 0.8;
+        }
+
+        .length-unit {
+            font-size: 40px;
+            font-weight: 900;
+            margin-left: 6px;
+        }
+
+        /* Bottom Section (46%) */
+        .bottom-section {
+            height: 46%;
+            display: flex;
+            box-sizing: border-box;
+        }
+
+        .bottom-left {
+            width: 60%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            padding: 30px 15px 40px 15px;
+            /* Padding bawah lebih luas */
+            box-sizing: border-box;
+            gap: 12px;
+            overflow: hidden;
+            transform: translateY(-6px);
+        }
+
+        .bottom-right {
+            width: 40%;
+            border-left: 4px solid #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            box-sizing: border-box;
+            background-color: #fff;
+        }
+
+        img,
+        video {
+            width: 120px !important;
+            max-width: none !important;
+            height: auto !important;
+        }
+
+        .spec-item {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            font-weight: bold;
+        }
+
+        .label-small {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 6px;
+        }
+
+        .val-large-type {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.1;
+            text-align: center;
+        }
+
+        .type-text {
+            font-size: 42px;
+            font-weight: 900;
+            margin: 0;
+        }
+
+        .size-text {
+            font-size: 43px;
+            font-weight: 900;
+            margin: 0;
+        }
+
+        .qr-container {
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 85px;
+            height: 85px;
+        }
+
+        /* Container untuk PDF Rendering (Tersembunyi) */
+        #pdf-sandbox {
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            width: 100mm;
+        }
+
+        canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                background: white;
+            }
+
+            .preview-wrapper {
+                transform: none !important;
+                padding: 0;
+                margin: 0;
+            }
+
+            .label-container {
+                page-break-after: always;
+                margin: 0;
+                border: 4px solid #000;
+                box-shadow: none;
+            }
+        }
+        #realPreview {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+     #realPreview canvas {
+    max-width:400px;
+    width: 100%;
+    height: auto;
+    border-radius: 0px !important;
+}
+    </style>
+</head>
+
+<body class="p-4 md:p-8">
+    <div id="pdf-sandbox"></div>
+
+    <!-- Kontrol Panel -->
+    <div class="max-w-4xl mx-auto bg-white p-6 rounded-2xl shadow-lg no-print mb-8 border border-gray-100">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="p-6 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50 flex flex-col items-center">
+                <span class="text-xs font-bold text-gray-400 uppercase mb-4 tracking-widest text-center">Data CSV</span>
+                <input type="file" id="csvInput" accept=".csv" class="hidden" />
+                <button onclick="document.getElementById('csvInput').click()"
+                    class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-6 rounded-xl transition duration-200 shadow-md">
+                    Unggah File CSV
+                </button>
+                <p id="fileName" class="mt-4 text-sm text-indigo-600 font-bold truncate max-w-full italic text-center">
+                    Belum ada file
+                </p>
+            </div>
+            
+            <div class="p-6 border-2 border-indigo-50 rounded-2xl bg-indigo-50/30 flex flex-col justify-center">
+                <span class="text-xs font-bold text-indigo-500 uppercase mb-3 block tracking-widest text-center">Header
+                    Kolom</span>
+                <div
+                    class="bg-white p-3 border rounded text-[11px] font-mono font-bold text-indigo-900 break-all text-center">
+                    length, color, type, qty, od, box, code
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-4">
+            <button id="generateBtn" disabled
+                class="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-25 text-white font-black py-4 rounded-xl transition shadow-lg uppercase tracking-wider">
+                Pratinjau
+            </button>
+            <button id="downloadPdfBtn" disabled
+                class="flex-1 bg-rose-600 hover:bg-rose-700 disabled:opacity-25 text-white font-black py-4 rounded-xl transition shadow-lg uppercase tracking-wider">
+                Simpan PDF
+            </button>
+            <button onclick="window.print()"
+                class="bg-slate-900 hover:bg-black text-white font-bold py-4 px-10 rounded-xl transition shadow-md uppercase">
+                Cetak
+            </button>
+            <button id="realPreviewBtn"
+class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl">
+Preview Real (PDF View)
+</button>
+        </div>
+    </div>
+    <div id="realPreview" class="mt-6 flex flex-col gap-6"></div>
+    <!-- Area Pratinjau -->
+    <div id="labelsPreview" class="preview-wrapper">
+        <div
+            class="text-slate-300 font-bold text-lg no-print italic py-20 border-2 border-dashed border-slate-200 w-full text-center rounded-3xl">
+            Unggah CSV untuk memproses...
+        </div>
+    </div>
+
+    <script>
+        const csvInput = document.getElementById("csvInput");
+        const generateBtn = document.getElementById("generateBtn");
+        const downloadPdfBtn = document.getElementById("downloadPdfBtn");
+        const labelsPreview = document.getElementById("labelsPreview");
+        const fileNameDisplay = document.getElementById("fileName");
+        const pdfSandbox = document.getElementById("pdf-sandbox");
+        const realPreviewBtn = document.getElementById("realPreviewBtn");
+const realPreview = document.getElementById("realPreview");
+
+realPreviewBtn.addEventListener("click", async () => {
+
+    realPreview.innerHTML = "";
+    realPreviewBtn.innerText = "Rendering...";
+    realPreviewBtn.disabled = true;
+
+    renderLabels(getActiveData(), pdfSandbox);
+
+    try {
+        const labelNodes = pdfSandbox.querySelectorAll(".label-container");
+        const total = labelNodes.length;
+
+        await new Promise(resolve => setTimeout(resolve, 500));
+        await document.fonts.ready;
+
+        for (let i = 0; i < total; i++) {
+
+            realPreviewBtn.innerText = `Preview ${i + 1}/${total}`;
+
+            const rect = labelNodes[i].getBoundingClientRect();
+
+            const canvas = await html2canvas(labelNodes[i], {
+                scale: 1.5,
+                useCORS: true,
+                backgroundColor: "#fff",
+                width: rect.width,
+                height: rect.height
+            });
+
+            // 🔥 tampilkan hasil canvas (INI YANG SAMA DENGAN PDF)
+            canvas.style.width = "180px"; // kecilkan biar muat banyak
+            canvas.style.height = "auto";
+            canvas.style.border = "2px solid #ccc";
+            canvas.style.borderRadius = "10px";
+
+            realPreview.appendChild(canvas);
+        }
+
+    } catch (err) {
+        console.error(err);
+    } finally {
+        pdfSandbox.innerHTML = "";
+        realPreviewBtn.innerText = "Preview Real (PDF View)";
+        realPreviewBtn.disabled = false;
+    }
+});
+        let csvData = [];
+
+        function getFitFontSize(text, baseSize, limit, minSize) {
+            const length = text.toString().length;
+            if (length <= limit) return baseSize;
+            const newSize = baseSize * (limit / (length * 0.98));
+            return Math.max(newSize, minSize);
+        }
+
+        csvInput.addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                fileNameDisplay.textContent = `File: ${file.name}`;
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function (results) {
+                        csvData = results.data;
+                        generateBtn.disabled = false;
+                    },
+                });
+            }
+        });
+
+        generateBtn.addEventListener("click", () => {
+            renderLabels(csvData, labelsPreview);
+            downloadPdfBtn.disabled = false;
+        });
+
+        function createLabelElement(item, index, targetId) {
+            const qrId = `qr-${targetId}-${index}`;
+            const colorStr = (item.color || "").toUpperCase();
+            const typeValue = item.type || "AVSS";
+            const qtyValue = item.qty ? `  ${item.qty}M` : "";
+            const typeFullStr = `${typeValue}${qtyValue}`;
+            const odStr = item.od ? `OD : ${item.od}` : "OD : -";
+
+            // Kalkulasi font
+            const colorFontSize = getFitFontSize(colorStr, 40, 15, 22);
+            const specFontSize = getFitFontSize(typeFullStr, 42, 18, 24);
+            const odFontSize = getFitFontSize(odStr, 30, 22, 18);
+
+            const html = `
+                <div class="label-container" id="label-node-${targetId}-${index}">
+                    <div class="header-box">
+                        <h1>AUTOMOTIVE<br>CABLE WIRE</h1>
+                    </div>
+                    <div class="mid-section">
+                        <div class="mid-left">
+                            <div class="color-text" style="font-size: ${colorFontSize}px;">${colorStr}</div>
+                        </div>
+                        <div class="mid-right">
+                            <div class="length-label">Length :</div>
+                            <div class="length-content">
+                                <span class="length-val">${item.length || "0"}</span>
+                                <span class="length-unit">M</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bottom-section">
+                        <div class="bottom-left">
+                            <div class="val-large-type">
+  <p style="font-size:24px; font-weight:700; margin:0; text-align:left; width:100%; ">Type :</p>
+  <p class="type-text">AVSS</p>
+  <p class="size-text">${typeValue}</p>
+</div>
+                            <div class="spec-item">
+                                <div class="val-large-od" style="font-size: ${odFontSize}px;">${odStr}</div>
+                            </div>
+                        </div>
+                        <div class="bottom-right">
+                            <div class="qr-container">
+                                <div id="${qrId}"></div>
+                            </div>
+                            <div class="code-info">(${item.code || "N/A"})</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            return { html, qrId };
+        }
+
+        function renderLabels(data, container) {
+            container.innerHTML = "";
+            const targetId = container.id;
+
+            data.forEach((item, index) => {
+                const { html, qrId } = createLabelElement(item, index, targetId);
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = html;
+                container.appendChild(wrapper.firstElementChild);
+
+                new QRCode(document.getElementById(qrId), {
+                    text: item.code || "N/A",
+                    width: 85,
+                    height: 85,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H,
+                });
+            });
+        }
+
+        downloadPdfBtn.addEventListener("click", async () => {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF("p", "mm", [100, 140]);
+
+    downloadPdfBtn.disabled = true;
+
+    // render ulang
+    renderLabels(csvData, pdfSandbox);
+
+    try {
+        const labelNodes = pdfSandbox.querySelectorAll(".label-container");
+
+        const total = labelNodes.length; // ✅ pindah ke sini
+
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await document.fonts.ready;
+
+        for (let i = 0; i < labelNodes.length; i++) {
+
+            // ✅ indikator jalan
+            downloadPdfBtn.innerText = `Memproses ${i + 1}/${total}`;
+            await new Promise(r => setTimeout(r, 10));
+
+            const rect = labelNodes[i].getBoundingClientRect();
+
+            const canvas = await html2canvas(labelNodes[i], {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: "#fff",
+                width: rect.width,
+                height: rect.height,
+            });
+
+            const imgData = canvas.toDataURL("image/jpeg", 0.7);
+
+            const margin = 2;
+            const imgWidth = 100 - margin * 2;
+            const imgHeight = 140 - margin * 2;
+
+            if (i > 0) pdf.addPage();
+
+            pdf.addImage(imgData, "JPEG", margin, margin, imgWidth, imgHeight);
+        }
+
+        pdf.save("DCS_Labels_HD.pdf");
+
+    } catch (error) {
+        console.error("PDF Export failed:", error);
+    } finally {
+        pdfSandbox.innerHTML = "";
+        downloadPdfBtn.innerText = "Simpan PDF";
+        downloadPdfBtn.disabled = false;
+    }
+});
+function getActiveData() {
+    return (csvData && csvData.length > 0) ? csvData : sampleData;
+}
+        // 👇 SAMPLE DATA (preview tanpa CSV)
+        const sampleData = [
+            {
+                length: "20",
+                color: "Hitam",
+                type: "AVSS",
+                qty: "0.85 x 100M",
+                od: "3.5",
+                code: "kab123",
+            },
+        ];
+
+        // 👇 jalankan saat pertama kali buka halaman
+      window.addEventListener("DOMContentLoaded", () => {
+    renderLabels(getActiveData(), labelsPreview);
+
+    // 🔥 auto klik tombol real preview
+    setTimeout(() => {
+        document.getElementById("realPreviewBtn").click();
+    }, 300);
+});
+    </script>
+</body>
+
+</html>

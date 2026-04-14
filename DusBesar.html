@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DCS Label Generator - PDF Fix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* Desain Label */
+        .label-container {
+            width: 100mm;
+            height: 130mm;
+            background-color: #feffee;
+            border: 2px solid #000;
+            padding: 0;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            color: #000;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .header-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 15px;
+            border-bottom: 2px solid #000;
+            height: 22%;
+            box-sizing: border-box;
+        }
+
+        .logo-wrapper {
+            width: 110px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .logo-placeholder {
+            font-weight: 900;
+            font-size: 22px;
+            border: 3px solid #000;
+            padding: 4px 12px;
+            position: relative;
+        }
+
+        .logo-placeholder::before, .logo-placeholder::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 12px;
+            height: 2px;
+            background: #000;
+        }
+        .logo-placeholder::before { left: -15px; }
+        .logo-placeholder::after { right: -15px; }
+
+        .logo-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .title-text {
+            text-transform: uppercase;
+            font-weight: 900;
+            line-height: 1.1;
+            font-size: 17px;
+            letter-spacing: 1px;
+            text-align: right;
+            flex: 1;
+        }
+
+        .mid-section {
+            display: flex;
+            flex: 1;
+            border-bottom: 2px solid #000;
+            box-sizing: border-box;
+        }
+
+        .mid-left {
+            width: 45%;
+            border-right: 2px solid #000;
+            display: flex;
+            flex-direction: column;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+
+        .mid-right {
+            width: 55%;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        .label-small { font-size: 13px; font-weight: bold; margin-bottom: 4px; }
+        .val-big { font-size: 32px; font-weight: 900; }
+        .val-unit { font-size: 18px; font-weight: bold; margin-left: 4px; }
+
+        .bottom-section {
+            height: 38%;
+            display: flex;
+            box-sizing: border-box;
+        }
+
+        .bottom-left {
+            width: 65%;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-sizing: border-box;
+        }
+
+        .bottom-right {
+            width: 35%;
+            border-left: 2px solid #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            background: white;
+            box-sizing: border-box;
+        }
+
+        .type-info { font-size: 18px; font-weight: 900; margin-bottom: 3px; line-height: 1.2; }
+        .box-info { font-size: 11px; font-weight: bold; margin-top: 5px; }
+        
+        /* Perbaikan deskripsi agar tidak mepet di PDF */
+        .deskripsi-text { 
+            font-size: 26px; 
+            font-weight: 900; 
+            letter-spacing: 2px; 
+            text-align: center; 
+            margin-top: auto;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            line-height: 1;
+        }
+        
+        #qrcode-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #qrcode img {
+            max-width: 85px;
+            margin-bottom: 8px;
+        }
+
+        .footer-code-label {
+            font-size: 15px;
+            font-weight: 900;
+            margin-top: 8px;
+            border-top: 1px solid #eee;
+            width: 100%;
+            text-align: center;
+            padding-top: 4px;
+        }
+
+        .no-print { display: block; }
+
+        @media print {
+            .no-print { display: none; }
+            body { background: white; padding: 0; }
+            .label-container { margin: 0; page-break-after: always; border: none; box-shadow: none; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto bg-white p-6 rounded-xl shadow-lg no-print mb-8">
+        <h1 class="text-2xl font-bold mb-6 text-gray-800 border-b pb-2">DCS Label Generator (PDF Optimized)</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <!-- 1. Upload Logo -->
+            <div class="border-2 border-gray-100 p-4 rounded-lg bg-gray-50 flex flex-col items-center justify-center">
+                <h3 class="font-bold text-sm text-gray-700 mb-3 uppercase">1. Upload Logo</h3>
+                <input type="file" id="logoInput" accept="image/*" class="hidden">
+                <div id="logoPreviewBox" onclick="document.getElementById('logoInput').click()" class="cursor-pointer border-2 border-dashed border-gray-300 w-full h-32 rounded flex items-center justify-center bg-white overflow-hidden p-2">
+                    <span id="logoLabel" class="text-xs text-gray-400 text-center">Klik untuk upload logo</span>
+                    <img id="uploadedLogo" class="hidden max-h-full max-w-full object-contain">
+                </div>
+                <button onclick="resetLogo()" class="mt-2 text-xs text-red-500 font-bold hover:underline">Hapus Logo</button>
+            </div>
+
+            <!-- 2. Upload CSV -->
+            <div class="border-2 border-gray-100 p-4 rounded-lg bg-gray-50 flex flex-col items-center justify-center">
+                <h3 class="font-bold text-sm text-gray-700 mb-3 uppercase">2. Upload CSV</h3>
+                <input type="file" id="csvInput" accept=".csv" class="hidden">
+                <button onclick="document.getElementById('csvInput').click()" class="bg-blue-600 text-white w-full py-3 rounded-lg hover:bg-blue-700 transition font-bold mb-2">
+                    Pilih File CSV
+                </button>
+                <div id="fileName" class="text-xs text-blue-600 font-medium truncate w-full text-center">Belum ada file</div>
+            </div>
+
+            <!-- 3. Info -->
+            <div class="bg-blue-50 p-4 rounded-lg border border-blue-100 flex flex-col justify-center">
+                <h3 class="font-bold text-xs mb-2 uppercase text-blue-800">Kolom CSV:</h3>
+                <code class="text-[10px] block bg-white border border-blue-200 p-2 rounded mb-2 overflow-x-auto">
+                    length, qty, color, type, od, box, deskripsi, code
+                </code>
+                <p class="text-[11px] text-blue-700 italic">
+                    Output PDF telah dioptimasi untuk kesesuaian pratinjau.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap gap-4 pt-4 border-t">
+            <button id="generateBtn" disabled class="bg-green-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                Generate Label
+            </button>
+            <button id="downloadPdfBtn" disabled class="bg-red-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-red-700 transition disabled:opacity-50">
+                Download PDF
+            </button>
+            <button onclick="window.print()" class="bg-gray-800 text-white px-8 py-3 rounded-lg font-bold hover:bg-black transition ml-auto">Cetak Langsung</button>
+        </div>
+    </div>
+
+    <!-- Preview Area -->
+    <div id="labelsPreview" class="flex flex-wrap justify-center gap-6 pb-20">
+        <div class="text-gray-400 italic no-print py-20 border-2 border-dashed border-gray-200 w-full text-center rounded-xl bg-white">
+            Pratinjau label akan muncul di sini...
+        </div>
+    </div>
+
+    <script>
+        const logoInput = document.getElementById('logoInput');
+        const csvInput = document.getElementById('csvInput');
+        const uploadedLogo = document.getElementById('uploadedLogo');
+        const logoLabel = document.getElementById('logoLabel');
+        const generateBtn = document.getElementById('generateBtn');
+        const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+        const labelsPreview = document.getElementById('labelsPreview');
+        const fileNameDisplay = document.getElementById('fileName');
+
+        let csvData = [];
+        let logoBase64 = null;
+
+        logoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    logoBase64 = event.target.result;
+                    uploadedLogo.src = logoBase64;
+                    uploadedLogo.classList.remove('hidden');
+                    logoLabel.classList.add('hidden');
+                    if (csvData.length > 0) renderLabels(csvData);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function resetLogo() {
+            logoBase64 = null;
+            uploadedLogo.src = '';
+            uploadedLogo.classList.add('hidden');
+            logoLabel.classList.remove('hidden');
+            logoInput.value = '';
+            if (csvData.length > 0) renderLabels(csvData);
+        }
+
+        csvInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                fileNameDisplay.textContent = file.name;
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        csvData = results.data;
+                        generateBtn.disabled = false;
+                    }
+                });
+            }
+        });
+
+        generateBtn.addEventListener('click', () => {
+            renderLabels(csvData);
+            downloadPdfBtn.disabled = false;
+        });
+
+        function renderLabels(data) {
+            labelsPreview.innerHTML = '';
+            
+            data.forEach((item, index) => {
+                const labelId = `label-${index}`;
+                const qrId = `qr-${index}`;
+                
+                const logoContent = logoBase64 
+                    ? `<img src="${logoBase64}" class="logo-img">`
+                    : `<div class="logo-placeholder">DCS</div>`;
+
+                const labelHtml = `
+                    <div id="${labelId}" class="label-container">
+                        <div class="header-box">
+                            <div class="logo-wrapper">
+                                ${logoContent}
+                            </div>
+                            <div class="title-text">
+                                AUTOMOTIVE<br>CABLE WIRE
+                            </div>
+                        </div>
+                        
+                        <div class="mid-section">
+                            <div class="mid-left">
+                                <div class="mb-4">
+                                    <div class="label-small">Length:</div>
+                                    <div><span class="val-big">${item.length || '0'}</span> <span class="val-unit">M</span></div>
+                                </div>
+                                <div>
+                                    <div class="label-small">Qty:</div>
+                                    <div><span class="val-big">${item.qty || '0'}</span> <span class="val-unit">Roll</span></div>
+                                </div>
+                            </div>
+                            <div class="mid-right">
+                                <div class="label-small">Color:</div>
+                                <div class="text-2xl font-black mt-2 leading-tight uppercase">${item.color || '-'}</div>
+                            </div>
+                        </div>
+
+                        <div class="bottom-section">
+                            <div class="bottom-left">
+                                <div>
+                                    <div class="label-small">T y p e :</div>
+                                    <div class="type-info">${item.type || '-'}</div>
+                                    <div class="type-info">OD : ${item.od || '-'}</div>
+                                    <div class="box-info">Box : ${item.box || '-'}</div>
+                                </div>
+                                <div class="deskripsi-text">${item.deskripsi || 'BOBIN'}</div>
+                            </div>
+                            <div class="bottom-right">
+                                <div id="qrcode-container">
+                                    <div id="${qrId}"></div>
+                                    <div class="footer-code-label">
+                                        ${item.code || ''}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                const wrapper = document.createElement('div');
+                wrapper.innerHTML = labelHtml;
+                labelsPreview.appendChild(wrapper.firstElementChild);
+
+                new QRCode(document.getElementById(qrId), {
+                    text: item.code || "N/A",
+                    width: 80,
+                    height: 80,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            });
+        }
+
+        downloadPdfBtn.addEventListener('click', async () => {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const labels = document.querySelectorAll('.label-container');
+            
+            downloadPdfBtn.innerText = "Memproses PDF...";
+            downloadPdfBtn.disabled = true;
+
+            for (let i = 0; i < labels.length; i++) {
+                const canvas = await html2canvas(labels[i], {
+                    scale: 3,
+                    useCORS: true,
+                    logging: false,
+                    // Memastikan rendering canvas menggunakan dimensi yang tepat
+                    width: labels[i].offsetWidth,
+                    height: labels[i].offsetHeight,
+                });
+                const imgData = canvas.toDataURL('image/png');
+                
+                const imgWidth = 100;
+                const imgHeight = 130;
+                const xPos = (210 - imgWidth) / 2;
+                const yPos = 20;
+
+                if (i > 0) pdf.addPage();
+                pdf.addImage(imgData, 'PNG', xPos, yPos, imgWidth, imgHeight);
+            }
+
+            pdf.save('DCS_Label_Export.pdf');
+            downloadPdfBtn.innerText = "Download PDF";
+            downloadPdfBtn.disabled = false;
+        });
+    </script>
+</body>
+</html>

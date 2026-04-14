@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DCS Label Generator Pro - 52x25mm Fixed</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+      * {
+        font-family: sans-serif;
+        padding: 0;
+        margin: 0;
+      }
+      .label-container {
+        width: 197px; /* 52mm */
+        height: 94px; /* 25mm */
+        background: #fff;
+        border: 1px solid #000;
+        display: grid;
+        grid-template-columns: 50% 50%;
+        grid-template-rows: 50% 50%;
+        position: relative;
+
+        transform: scale(1);
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .top-right,
+      .top-left {
+        padding-bottom: 15px;
+      }
+
+      /* TOP LEFT */
+      .top-left {
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1.1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .line-vertical {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        width: 1px;
+        height: 100%;
+        background: black;
+      }
+
+      .line-horizontal {
+        position: absolute;
+        top: 40%;
+        left: 0;
+        width: 100%;
+        height: 1px;
+        background: black;
+      }
+      /* TOP RIGHT */
+      .top-right {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        text-align: left;
+        align-items: center;
+        padding-left: 8.5px;
+      }
+
+      .color-text {
+        font-size: 7px;
+        font-weight: 700;
+      }
+
+      .length-label {
+        font-size: 6px;
+      }
+
+      .length-value {
+        font-size: 10px;
+        font-weight: 900;
+        transform: translateY(-0.5px);
+      }
+
+      .length-text {
+        font-size: 10px;
+        font-weight: 700;
+      }
+
+      /* QR */
+      .bottom-left {
+        display: flex;
+        flex-direction: column; /* 🔥 QR atas, SKU bawah */
+        align-items: center;
+        justify-content: center;
+        padding-bottom: 10px;
+      }
+
+      .sku-text {
+        font-size: 7px;
+        font-weight: 700;
+        text-align: center;
+        letter-spacing: 0.5px;
+        transform: translateY(-2px);
+      }
+
+      .qr-wrapper {
+        width: 38px;
+        height: 38px;
+      }
+
+      .bottom-right {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+
+        gap: 1px;
+        line-height: 1;
+
+        margin-top: auto; /* 🔥 dorong ke atas */
+        padding-bottom: 20px;
+        transform: translateY(-4px);
+      }
+      .type-text {
+        font-size: 6px;
+      }
+
+      .avs-text {
+        font-size: 11px;
+        font-weight: 900;
+      }
+
+      .size-text {
+        font-size: 11px;
+        font-weight: 900;
+      }
+
+      .od-text {
+        font-size: 7px;
+        margin-top: 2px;
+      }
+
+      .flex-length {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 2px;
+        flex-wrap: wrap;
+        align-content: center;
+        flex-direction: row;
+      }
+      .container-flex-length {
+        display: flex;
+        flex-direction: row;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        align-content: center;
+      }
+
+      /* Preview UI Wrapper */
+      .label-preview-card {
+        position: relative;
+        background: #fff;
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        transition: all 0.2s;
+        height: fit-content;
+      }
+
+      .label-preview-card:hover {
+        border-color: #3b82f6;
+        box-shadow: 0 4px 6px rgba(59, 130, 246, 0.1);
+      }
+
+      .download-img-btn {
+        position: absolute;
+        top: -10px;
+        right: -10px;
+        background: #3b82f6;
+        color: white;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        opacity: 0;
+        transform: scale(0.8);
+        transition: all 0.2s;
+        z-index: 10;
+      }
+
+      .label-preview-card:hover .download-img-btn {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .download-img-btn:hover {
+        background: #2563eb;
+        transform: scale(1.1);
+      }
+
+      .no-print {
+        display: block;
+      }
+
+      @media print {
+        .no-print {
+          display: none;
+        }
+
+        body {
+          background: white;
+          padding: 0;
+        }
+      }
+    </style>
+  </head>
+
+  <body class="p-4 sm:p-8">
+    <div class="max-w-6xl mx-auto">
+      <!-- Control Panel -->
+      <div
+        class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 no-print mb-10"
+      >
+        <div
+          class="flex flex-col md:flex-row items-center justify-between gap-6 mb-8 border-b border-slate-100 pb-6"
+        >
+          <div class="flex items-center gap-4">
+            <div
+              class="w-12 h-12 bg-slate-900 text-white rounded-2xl flex items-center justify-center font-black shadow-xl text-lg"
+            >
+              DCS
+            </div>
+            <div>
+              <h1 class="text-xl font-black text-slate-800 tracking-tight">
+                DCS Label
+                <span class="text-blue-600 italic font-medium">52x25mm</span>
+              </h1>
+              <p class="text-xs text-slate-400 font-medium">
+                Generator Label Otomatis Berbasis CSV
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 w-full md:w-auto">
+            <button
+              id="downloadPdfBtn"
+              disabled
+              class="flex-1 md:flex-none bg-blue-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-700 transition disabled:opacity-30 text-sm flex items-center justify-center gap-2"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-4 w-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                />
+              </svg>
+              PDF (Multi Page)
+            </button>
+            <button
+              id="downloadAllPdfBtn"
+              disabled
+              class="flex-1 md:flex-none bg-purple-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-purple-700 transition disabled:opacity-30 text-sm"
+            >
+              Download Semua PDF (1-1)
+            </button>
+            <button
+              onclick="window.print()"
+              class="flex-1 md:flex-none bg-slate-100 text-slate-600 px-6 py-3 rounded-xl font-bold hover:bg-slate-200 transition text-sm"
+            >
+              Cetak
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <!-- 1: Logo -->
+          <div class="space-y-3">
+            <label
+              class="block text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2"
+            >
+              <span
+                class="w-5 h-5 bg-slate-100 rounded-full flex items-center justify-center text-slate-600"
+                >1</span
+              >
+              Logo
+            </label>
+            <input type="file" id="logoInput" accept="image/*" class="hidden" />
+            <div
+              onclick="document.getElementById('logoInput').click()"
+              class="cursor-pointer border-2 border-dashed border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center bg-slate-50 h-32 hover:bg-blue-50 hover:border-blue-200 transition-all"
+            >
+              <div
+                id="logoPreview"
+                class="hidden w-full h-full flex items-center justify-center"
+              >
+                <img
+                  id="logoImg"
+                  src=""
+                  class="max-h-full max-w-full object-contain"
+                />
+              </div>
+              <div
+                id="logoPlaceholder"
+                class="flex flex-col items-center text-slate-400"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="h-6 w-6 mb-1"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
+                </svg>
+                <span class="text-[10px] font-bold">Pilih Gambar</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2: CSV -->
+          <div class="space-y-3">
+            <label
+              class="block text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2"
+            >
+              <span
+                class="w-5 h-5 bg-slate-100 rounded-full flex items-center justify-center text-slate-600"
+                >2</span
+              >
+              Data (CSV)
+            </label>
+            <input type="file" id="csvInput" accept=".csv" class="hidden" />
+            <div
+              onclick="document.getElementById('csvInput').click()"
+              class="cursor-pointer border-2 border-dashed border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center bg-slate-50 h-32 hover:bg-blue-50 hover:border-blue-200 transition-all"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-6 w-6 text-slate-400 mb-1"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                />
+              </svg>
+              <span
+                id="fileName"
+                class="text-[10px] font-bold text-slate-500 text-center truncate w-full px-4"
+                >Unggah Berkas</span
+              >
+            </div>
+          </div>
+
+          <!-- 3: Action -->
+          <div class="space-y-3">
+            <label
+              class="block text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2"
+            >
+              <span
+                class="w-5 h-5 bg-slate-100 rounded-full flex items-center justify-center text-slate-600"
+                >3</span
+              >
+              Jalankan
+            </label>
+            <div
+              class="bg-slate-50 border border-slate-200 rounded-2xl p-5 h-32 flex flex-col justify-center gap-4"
+            >
+              <div
+                class="flex items-center justify-between text-[10px] font-bold"
+              >
+                <span class="text-slate-400">JUMLAH DATA:</span>
+                <span
+                  id="dataCount"
+                  class="text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-black"
+                  >0</span
+                >
+              </div>
+              <button
+                id="generateBtn"
+                disabled
+                class="w-full bg-slate-900 text-white py-3 rounded-xl font-bold hover:bg-slate-800 transition disabled:opacity-30 shadow-lg tracking-wider text-sm"
+              >
+                GENERATE PRATINJAU
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preview Section -->
+      <div
+        id="labelsPreview"
+        class="flex flex-wrap justify-center gap-8 min-h-[400px]"
+      >
+        <div
+          class="flex flex-col items-center justify-center py-24 opacity-30 text-slate-400 w-full border-2 border-dashed border-slate-200 rounded-3xl"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="h-12 w-12 mb-3"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"
+            />
+          </svg>
+          <p class="font-bold text-sm text-center">
+            Pratinjau label akan tampil di sini
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const logoInput = document.getElementById("logoInput");
+      const logoImg = document.getElementById("logoImg");
+      const logoPreview = document.getElementById("logoPreview");
+      const logoPlaceholder = document.getElementById("logoPlaceholder");
+      const csvInput = document.getElementById("csvInput");
+      const generateBtn = document.getElementById("generateBtn");
+      const downloadPdfBtn = document.getElementById("downloadPdfBtn");
+      const labelsPreview = document.getElementById("labelsPreview");
+      const fileNameDisplay = document.getElementById("fileName");
+      const dataCountDisplay = document.getElementById("dataCount");
+
+      let csvData = [];
+      let logoBase64 = "";
+
+      logoInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            logoBase64 = event.target.result;
+            logoImg.src = logoBase64;
+            logoPreview.classList.remove("hidden");
+            logoPlaceholder.classList.add("hidden");
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
+      csvInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          fileNameDisplay.textContent = file.name;
+          Papa.parse(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: function (results) {
+              csvData = results.data;
+              dataCountDisplay.textContent = csvData.length;
+              generateBtn.disabled = false;
+            },
+          });
+        }
+      });
+
+      const downloadAllPdfBtn = document.getElementById("downloadAllPdfBtn");
+
+      generateBtn.addEventListener("click", () => {
+        renderLabels(csvData);
+        downloadPdfBtn.disabled = false;
+        downloadAllPdfBtn.disabled = false;
+      });
+      downloadAllPdfBtn.addEventListener("click", async () => {
+        const { jsPDF } = window.jspdf;
+        const labels = document.querySelectorAll(".label-container");
+
+        downloadAllPdfBtn.innerText = "PROCESSING...";
+        downloadAllPdfBtn.disabled = true;
+
+        for (let i = 0; i < labels.length; i++) {
+          const canvas = await html2canvas(labels[i], {
+            scale: 8,
+            useCORS: true,
+            backgroundColor: "#ffffff",
+            logging: false,
+          });
+
+          const imgData = canvas.toDataURL("image/png");
+
+          // 📄 buat 1 PDF kecil sesuai ukuran label
+          const pdf = new jsPDF({
+            orientation: "landscape",
+            unit: "mm",
+            format: [52, 25], // ukuran label
+          });
+
+          pdf.addImage(imgData, "PNG", 0, 0, 52, 25);
+
+          // 🏷 nama file dari CSV (kalau ada)
+          const fileName = `${csvData[i].code || "Label_" + (i + 1)}.pdf`;
+
+          pdf.save(fileName);
+
+          // ⏳ delay biar tidak diblok browser
+          await new Promise((resolve) => setTimeout(resolve, 600));
+        }
+
+        downloadAllPdfBtn.innerText = "Download Semua PDF (massal)";
+        downloadAllPdfBtn.disabled = false;
+      });
+
+      function renderLabels(data) {
+        labelsPreview.innerHTML = "";
+
+        data.forEach((item, index) => {
+          const labelId = `label-${index}`;
+          const qrId = `qr-${index}`;
+
+          const cardWrapper = document.createElement("div");
+          cardWrapper.className = "label-preview-card";
+
+          const labelHtml = `
+<div id="${labelId}" class="label-container">
+    <div class="line-vertical"></div>
+    <div class="line-horizontal"></div>
+    <!-- TOP LEFT -->
+    <div class="cell top-left">
+        AUTOMOTIVE<br>
+        CABLE WIRE
+    </div>
+
+    <!-- TOP RIGHT -->
+    <div class="cell top-right">
+        <div class="length-text">${item.color || "RED - BOBBIN"}</div>
+        <div class="flex-length">
+            <div class="container-flex-length">
+                 <p class="length-text">LENGTH : ${item.length || "100"}M</p>
+            <p class="length-value"></p>
+            </div>
+           
+        </div>
+    </div>
+
+    <!-- BOTTOM LEFT (QR) -->
+    <div class="cell bottom-left">
+    <div class="qr-wrapper" id="${qrId}"></div>
+    <div class="sku-text">${item.code || "SKU-001"}</div>
+</div>
+
+    <!-- BOTTOM RIGHT -->
+    <div class="cell bottom-right">
+        <div class="type-text">Type</div>
+        <div class="avs-text">AVS</div>
+        <div class="avs-text">${item.avss || "2MM"} X ${item.length || "100"}M</div>
+        <div class="od-text">OD ${item.od || "2.7MM"}</div>
+    </div>
+
+</div>
+`;
+
+          cardWrapper.innerHTML = labelHtml;
+          labelsPreview.appendChild(cardWrapper);
+
+          new QRCode(document.getElementById(qrId), {
+            text: item.code || "N/A",
+            width: 38,
+            height: 38,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M,
+          });
+        });
+      }
+
+      async function downloadLabelImage(elementId, fileName) {
+        const element = document.getElementById(elementId);
+        const canvas = await html2canvas(element, {
+          scale: window.devicePixelRatio * 3,
+          backgroundColor: "#feffee",
+        });
+        const link = document.createElement("a");
+        link.download = `Label_${fileName}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      }
+
+      let isGeneratingPDF = false;
+
+      downloadPdfBtn.addEventListener("click", async () => {
+        downloadPdfBtn.style.pointerEvents = "none";
+        if (isGeneratingPDF) return; // 🚫 cegah klik berkali-kali
+        isGeneratingPDF = true;
+
+        await document.fonts.ready;
+
+        const { jsPDF } = window.jspdf;
+        const labels = document.querySelectorAll(".label-container");
+
+        downloadPdfBtn.innerText = "RENDERING...";
+        downloadPdfBtn.disabled = true;
+
+        const pdf = new jsPDF({
+          orientation: "landscape",
+          unit: "mm",
+          format: [52, 25],
+        });
+
+        for (let i = 0; i < labels.length; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+
+          const canvas = await html2canvas(labels[i], {
+            scale: 3,
+            useCORS: true,
+            backgroundColor: "#ffffff",
+          });
+
+          const imgData = canvas.toDataURL("image/png");
+
+          if (i !== 0) {
+            pdf.addPage([52, 25], "landscape");
+          }
+
+          pdf.addImage(imgData, "PNG", 0, 0, 52, 25);
+        }
+
+        // ✅ hanya 1x save
+        pdf.save("DCS_Label_MultiPage.pdf");
+
+        downloadPdfBtn.innerText = "PDF (Multi Page)";
+        downloadPdfBtn.disabled = false;
+        isGeneratingPDF = false;
+        downloadPdfBtn.style.pointerEvents = "auto";
+      });
+      // 👇 SAMPLE DATA (preview tanpa CSV)
+      const sampleData = [
+        {
+          code: "SAMPLE-001",
+          color: "RED - BOBBIN",
+          length: "100",
+          avss: "2MM",
+          od: "2.7MM",
+        },
+      ];
+
+      // 👇 jalankan saat pertama kali buka halaman
+      window.addEventListener("DOMContentLoaded", () => {
+        renderLabels(sampleData);
+      });
+    </script>
+  </body>
+</html>
